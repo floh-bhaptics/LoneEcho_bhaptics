@@ -29,7 +29,7 @@ third parameter of `registryAndInit` is always an empty string.
 | `death` | the player dies | the log shows the cause |
 | `lamptrigger` | not used yet | the headlamp's sound ids are not known yet |
 
-**Not confirmed in the game yet:** boost, brake, cutter, scanner, biomass, spores, cysts, radiation, and the dialog events.
+**Not confirmed in the game yet:** boost, brake, cutter, scanner, biomass, spores, cysts, radiation, and `dialogopen_r`.
 The cutter is assumed in the right hand and the scanner in the left (`kCutterHand`, `kScannerHand` in `effects.cpp`): the
 events don't tell the hand.
 
@@ -53,7 +53,7 @@ Visual Studio with the C++ workload, open `LoneEcho_bhaptics.sln`, build `Releas
 - The dialog has no events with known names: `on_sound` recognizes it by the Wwise ids of its sounds.
 - `effects.cpp` decides what to play. A new effect usually is one more `case symbol("...")` in `on_event`.
 - With `[General] DebugLog=1` the log lists every event, sound, radiation change and controller vibration. Each build
-  overwrites the ini in the game folder, so set it in `config\LoneEcho_bhaptics.ini`. **Set it to 0 for a release.**
+  overwrites the ini in the game folder, so set it in `config\LoneEcho_bhaptics.ini`, and back to 0 for a release.
 
 Written for loneecho.exe timestamp `5E87A5F2` (3 April 2020).
 

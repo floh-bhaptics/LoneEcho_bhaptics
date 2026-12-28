@@ -15,6 +15,12 @@ bHaptics support for **Lone Echo** (PC VR, Oculus store version).
 `bin\win7\LoneEcho_bhaptics\LoneEcho_bhaptics.ini` lets you change the strength of each group of effects. If something
 doesn't work, `LoneEcho_bhaptics.log` in the same folder shows what happened.
 
+## Help testing
+
+Cutter, scanner, biomass, spores, cysts, radiation, boost and brake are built in, but not tested in the game yet. If one of
+them is missing, wrong or on the wrong hand: set `DebugLog=1` in the ini, play that part again, quit the game and send me
+the log before you start it again (each start overwrites it).
+
 ## Uninstall
 
 Delete `winmm.dll` and the `LoneEcho_bhaptics` folder from `bin\win7`.
