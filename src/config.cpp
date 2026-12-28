@@ -41,6 +41,7 @@ void load_config(const std::wstring& ini) {
     g_config.tools = number(ini, L"Intensity", L"Tools", 1);
     g_config.damage = number(ini, L"Intensity", L"Damage", 1);
     g_config.radiation = number(ini, L"Intensity", L"Radiation", 1);
+    g_config.dialog = number(ini, L"Intensity", L"Dialog", 1);
     g_config.death = number(ini, L"Intensity", L"Death", 1);
     g_config.angle_offset = number(ini, L"Impact", L"AngleOffset", 0);
     g_config.angle_invert = number(ini, L"Impact", L"AngleInvert", 0) != 0;

@@ -363,9 +363,12 @@ static uint32_t PostEvent(uint32_t id, uint64_t object, uint32_t flags, void* ca
 struct HapticsBuffer { const uint8_t* samples; int count; int mode; };
 typedef int (*SubmitFn)(void*, int, const HapticsBuffer*);
 typedef int (*VibrateFn)(void*, int, float, float);
+struct InputState { double time; uint32_t buttons, touches; };  // only the start of ovrInputState
+typedef int (*InputFn)(void*, int, InputState*);
 typedef FARPROC(WINAPI* GetProcAddressFn)(HMODULE, LPCSTR);
 static SubmitFn o_submit;
 static VibrateFn o_vibrate;
+static InputFn o_input;
 static GetProcAddressFn o_getProcAddress;
 
 // Controller types: 1 left Touch, 2 right Touch.
@@ -410,11 +413,36 @@ static int SetVibration(void* session, int type, float frequency, float amplitud
     return o_vibrate(session, type, frequency, amplitude);
 }
 
+// Only looks at X and A, which open the dialog menu. type: 1 left Touch, 2 right Touch, 3 both.
+static int ReadInputState(void* session, int type, InputState* state)
+{
+    const int result = o_input(session, type, state);
+    if (result >= 0 && state != nullptr)
+    {
+        static const uint32_t masks[2] = { 0x100, 0x1 };  // ovrButton_X, ovrButton_A
+        static std::atomic<bool> s_down[2];
+        for (int hand = 0; hand < 2; ++hand)
+        {
+            if ((type & (1 << hand)) == 0 || (type & ~3) != 0)
+                continue;
+            const bool down = (state->buttons & masks[hand]) != 0;
+            if (s_down[hand].exchange(down) != down && down)
+                effects::on_menu_button(hand);
+        }
+    }
+    return result;
+}
+
 static FARPROC WINAPI HookGetProcAddress(HMODULE module, LPCSTR name)
 {
     FARPROC real = o_getProcAddress(module, name);
     if (real == nullptr || ((ULONG_PTR)name >> 16) == 0 || strncmp(name, "ovr_", 4) != 0)
         return real;
+    if (strcmp(name, "ovr_GetInputState") == 0)
+    {
+        o_input = (InputFn)real;
+        return (FARPROC)&ReadInputState;
+    }
     if (strcmp(name, "ovr_SetControllerVibration") == 0)
     {
         o_vibrate = (VibrateFn)real;

@@ -22,4 +22,4 @@ Delete `winmm.dll` and the `LoneEcho_bhaptics` folder from `bin\win7`.
 ## Effects
 
 Grabbing, pushing off, hand thrusters, boost and brake, bumping into things (with direction), cutter, scanner, biomass,
-spores, bursting cysts, radiation, death.
+spores, bursting cysts, radiation, being asked a question, opening the dialog menu, death.

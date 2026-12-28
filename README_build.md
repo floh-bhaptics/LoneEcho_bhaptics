@@ -24,11 +24,14 @@ third parameter of `registryAndInit` is always an empty string.
 | `sporedamage` | hurt by spores | |
 | `cystburst` | a cyst bursts and pushes the player away | |
 | `radiation` | the Geiger value is 10 or more | loop; intensity 0.25 (10) to 1.0 (10000) in seven steps |
+| `dialogping` | the player is asked something | the game plays a sound and buzzes the left controller three times (0.4 s) |
+| `dialogopen_l`, `dialogopen_r` | the dialog menu opens, for an answer or an object with a label | the hand is the one that pressed X / A last |
 | `death` | the player dies | the log shows the cause |
 | `lamptrigger` | not used yet | the headlamp's sound ids are not known yet |
 
-**Not confirmed in the game yet:** all of the above. The cutter is assumed in the right hand and the scanner in the left
-(`kCutterHand`, `kScannerHand` in `effects.cpp`): the events don't tell the hand.
+**Not confirmed in the game yet:** boost, brake, cutter, scanner, biomass, spores, cysts, radiation, and the dialog events.
+The cutter is assumed in the right hand and the scanner in the left (`kCutterHand`, `kScannerHand` in `effects.cpp`): the
+events don't tell the hand.
 
 AppId / ApiKey: `src/config.h`. `[bHaptics]` in the ini overrides them.
 
@@ -46,7 +49,8 @@ Visual Studio with the C++ workload, open `LoneEcho_bhaptics.sln`, build `Releas
   - The kill function is found by its text "You have died from %s to the %s.". The cause is a number here.
   - The function that sets sound parameters is found through `R14_Radiation_Geiger`: that parameter is the player's radiation.
   - Wwise's `PostEvent` and `SetListenerPosition` (the head) are found by their first bytes. This exe doesn't export them.
-  - `ovr_*` functions are wrapped when the game asks `GetProcAddress` for them.
+  - `ovr_*` functions (controller vibration, X and A) are wrapped when the game asks `GetProcAddress` for them.
+- The dialog has no events with known names: `on_sound` recognizes it by the Wwise ids of its sounds.
 - `effects.cpp` decides what to play. A new effect usually is one more `case symbol("...")` in `on_event`.
 - With `[General] DebugLog=1` the log lists every event, sound, radiation change and controller vibration. Each build
   overwrites the ini in the game folder, so set it in `config\LoneEcho_bhaptics.ini`. **Set it to 0 for a release.**

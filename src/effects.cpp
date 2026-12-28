@@ -40,7 +40,8 @@ struct Pending {
 };
 Pending g_grab[2], g_bump;
 ULONGLONG g_push_time[2], g_boost_time, g_brake_time, g_death_time, g_bump_time, g_stop_time, g_silence_time;
-ULONGLONG g_damage_time, g_spore_time, g_cyst_time;
+ULONGLONG g_damage_time, g_spore_time, g_cyst_time, g_ping_time, g_dialog_time;
+ULONGLONG g_menu_button[2];
 bool g_thruster[2];
 bool g_beam = false, g_cutting = false, g_scanning = false;
 int g_radiation = 0;                          // step of the running loop, 0: none
@@ -294,9 +295,12 @@ void on_event(uint64_t event) {
 }
 
 void on_kill(uint64_t cause, const char* cause_name) {
-    log::info("player killed, cause %016llx %s", static_cast<unsigned long long>(cause), cause_name);
     Guard g;
-    if (!cooldown(g_death_time, 2000)) return;
+    // Called every frame for as long as the player is dead (seen: 3.5 s), so only a call after a pause is a new death.
+    const ULONGLONG now = GetTickCount64(), before = g_death_time;
+    g_death_time = g_silence_time = now;
+    if (before != 0 && now - before < 1000) return;
+    log::info("player killed, cause %llu %s", static_cast<unsigned long long>(cause), cause_name);
     silence();
     haptics::play("Death", 1.0f * g_config.death);
 }
@@ -312,8 +316,30 @@ void on_head(const Pose& pose) {
     find_missed_bump();
 }
 
-// The headlamp's switch has no event with a name we know. Its sounds do it, once the log has shown their ids: LampTrigger.
-void on_sound(uint32_t) {}
+// Things that have no event with a name we know, only a sound.
+void on_sound(uint32_t id) {
+    switch (id) {
+        case 0xac365785u: {  // the player is asked something: the choices are there, the game buzzes the left controller
+            Guard g;
+            if (cooldown(g_ping_time, 500)) haptics::play("DialogPing", 1.0f * g_config.dialog);
+            break;
+        }
+        case 0xcd76905au: {  // the dialog menu opens, for an answer or for an object with a label
+            Guard g;
+            const int hand = g_menu_button[1] > g_menu_button[0] ? 1 : 0;
+            if (cooldown(g_dialog_time, 300))
+                haptics::play(by_hand(hand, "DialogOpen_L", "DialogOpen_R"), 0.8f * g_config.dialog);
+            break;
+        }
+        default: break;  // the headlamp (LampTrigger) is still missing: its sounds are not known yet
+    }
+}
+
+void on_menu_button(int hand) {
+    log::debug("button %s", hand == 0 ? "X" : "A");
+    Guard g;
+    g_menu_button[hand] = GetTickCount64();
+}
 
 void on_radiation(float value) {
     Guard g;
