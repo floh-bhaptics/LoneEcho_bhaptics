@@ -97,6 +97,9 @@ bool cooldown(ULONGLONG& last, ULONGLONG ms) {
 // The game's vibration goes from about 0.03 (a careful touch) to 1. Lifted, so that light grabs are still felt.
 float from_rumble(float level) { return std::clamp(0.25f + 0.75f * std::sqrt(level), 0.25f, 1.0f); }
 
+// Grabs vary less: most of them vibrate very weakly (0.02 to 0.35), which would hardly be felt.
+float grab_from_rumble(float level) { return std::clamp(0.7f + 0.3f * std::sqrt(level), 0.7f, 1.0f); }
+
 // Where a bump hit the body: the way the head was moving just before it. bHaptics turns counter-clockwise: 90 is left.
 void bump_direction(Pending& bump) {
     float &angle = bump.angle, &y = bump.y;
@@ -368,7 +371,7 @@ void on_rumble(int hand, float level) {
     }
     if (level < 0.01f) return;
     Guard g;
-    if (g_grab[hand].since != 0) play_grab(hand, from_rumble(level));
+    if (g_grab[hand].since != 0) play_grab(hand, grab_from_rumble(level));
     if (g_bump.since != 0) play_bump(from_rumble(level));
 }
 
@@ -376,7 +379,7 @@ void tick() {
     Guard g;
     const ULONGLONG now = GetTickCount64();
     for (int hand = 0; hand < 2; ++hand)
-        if (g_grab[hand].since != 0 && now - g_grab[hand].since > kRumbleWaitMs) play_grab(hand, 0.4f);
+        if (g_grab[hand].since != 0 && now - g_grab[hand].since > kRumbleWaitMs) play_grab(hand, 0.8f);
     if (g_radiation != 0 && now - g_radiation_seen > kRadiationGoneMs) radiation(0);
     if (g_bump.since != 0 && now - g_bump.since > kRumbleWaitMs) play_bump(0.4f);
 }

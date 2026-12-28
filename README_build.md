@@ -10,7 +10,7 @@ third parameter of `registryAndInit` is always an empty string.
 | Event | When | Notes |
 |---|---|---|
 | `heartbeat` | once, when connected to the bHaptics Player | |
-| `grab_l`, `grab_r` | the hand grabs something | intensity follows the game's own controller vibration |
+| `grab_l`, `grab_r` | the hand grabs something | intensity 0.7 to 1.0, following the game's own controller vibration |
 | `pushoff_l`, `pushoff_r` | letting go while moving yourself | |
 | `thruster_l`, `thruster_r` | hand thruster on | loop, stopped at once when the thruster stops |
 | `boost`, `brake` | back boost, brake | |
