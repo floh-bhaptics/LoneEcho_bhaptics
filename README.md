@@ -17,9 +17,9 @@ doesn't work, `LoneEcho_bhaptics.log` in the same folder shows what happened.
 
 ## Help testing
 
-Cutter, scanner, biomass, spores, cysts, radiation, boost and brake are built in, but not tested in the game yet. If one of
-them is missing, wrong or on the wrong hand: set `DebugLog=1` in the ini, play that part again, quit the game and send me
-the log before you start it again (each start overwrites it).
+Cutting through something, spores, cysts, radiation, boost and brake are built in, but not tested in the game yet. If one of
+them is missing or wrong: set `DebugLog=1` in the ini, play that part again, quit the game and send me the log before you
+start it again (each start overwrites it).
 
 ## Uninstall
 

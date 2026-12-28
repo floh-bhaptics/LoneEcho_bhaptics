@@ -29,9 +29,11 @@ third parameter of `registryAndInit` is always an empty string.
 | `death` | the player dies | the log shows the cause |
 | `lamptrigger` | not used yet | the headlamp's sound ids are not known yet |
 
-**Not confirmed in the game yet:** boost, brake, cutter, scanner, biomass, spores, cysts, radiation, and `dialogopen_r`.
-The cutter is assumed in the right hand and the scanner in the left (`kCutterHand`, `kScannerHand` in `effects.cpp`): the
-events don't tell the hand.
+**Not confirmed in the game yet:** boost, brake, `cuttercut_*`, spores, cysts, radiation, and `dialogopen_r`. Touching active
+biomass kills at once, so `death` follows `damage` immediately.
+
+Either tool can be on either wrist. Its events don't tell the hand; the button that was pressed for it does
+(`delegate_OnPressStarted`, four sources in `effects.cpp`), and if none was seen, the controller vibration.
 
 AppId / ApiKey: `src/config.h`. `[bHaptics]` in the ini overrides them.
 

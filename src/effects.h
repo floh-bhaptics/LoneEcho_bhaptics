@@ -7,7 +7,7 @@ namespace lebh::effects {
 struct Vec { float x, y, z; };
 struct Pose { Vec front, top, position; };  // Wwise's AkListenerPosition
 
-void on_event(uint64_t event);                      // the game's event bus
+void on_event(uint64_t event, uint64_t source);     // the game's event bus
 void on_kill(uint64_t cause, const char* cause_name);
 void on_head(const Pose& pose);                     // the sound listener, every frame
 void on_sound(uint32_t id);                         // a Wwise event is posted

@@ -21,7 +21,8 @@ constexpr float kDownShare = 0.75f;        // a bump moving down at least this d
 constexpr float kMinFall = 1.0f;           // m/s: slower stops may be the player crouching for real
 constexpr float kMinRadiation = 10.0f;     // the game's Geiger value; 1 is where it starts to hurt (very slowly), 10000 the most
 constexpr ULONGLONG kRadiationGoneMs = 500; // reported every frame: silent for this long means the level is gone or paused
-constexpr int kCutterHand = 1, kScannerHand = 0;  // 0 left, 1 right. The game's events don't tell
+constexpr ULONGLONG kEquipMs = 3000;        // a tool is out 0.5-0.7 s after its button is pressed
+constexpr ULONGLONG kFindHandMs = 200;      // the game's vibration for a tool in use follows 15-50 ms after the event
 constexpr float kMaxOffsetY = 0.3f;        // further, and the pattern is shifted off the vest
 
 SRWLOCK g_lock = SRWLOCK_INIT;
@@ -43,6 +44,15 @@ ULONGLONG g_push_time[2], g_boost_time, g_brake_time, g_death_time, g_bump_time,
 ULONGLONG g_damage_time, g_spore_time, g_cyst_time, g_ping_time, g_dialog_time;
 ULONGLONG g_menu_button[2];
 bool g_thruster[2];
+// Either tool can be on either wrist. The tools' events don't tell which: the button that was pressed for it does.
+struct Tool {
+    int hand;               // 0 left, 1 right
+    bool sure = false;      // false: taken out without a button we saw; the vibration tells once it is used
+    int pressed = 0;
+    ULONGLONG press_time = 0, use_time = 0;
+};
+Tool g_cutter{1}, g_scanner{0};
+float g_rumble[2];
 bool g_beam = false, g_cutting = false, g_scanning = false;
 int g_radiation = 0;                          // step of the running loop, 0: none
 ULONGLONG g_radiation_seen, g_radiation_changed;
@@ -188,8 +198,8 @@ void thruster(int hand, bool on) {
 }
 
 void cutter(bool beam, bool cutting) {
-    const char* beam_name = by_hand(kCutterHand, "CutterBeam_L", "CutterBeam_R");
-    const char* cut_name = by_hand(kCutterHand, "CutterCut_L", "CutterCut_R");
+    const char* beam_name = by_hand(g_cutter.hand, "CutterBeam_L", "CutterBeam_R");
+    const char* cut_name = by_hand(g_cutter.hand, "CutterCut_L", "CutterCut_R");
     cutting = cutting && beam;
     if (beam && !g_beam) haptics::play_loop(beam_name, 0.5f * g_config.tools, kLoopPauseMs, kLoopMax);
     if (!beam && g_beam) haptics::stop(beam_name);
@@ -200,15 +210,45 @@ void cutter(bool beam, bool cutting) {
 }
 
 void scanner(bool on) {
-    const char* name = by_hand(kScannerHand, "Scanner_L", "Scanner_R");
+    const char* name = by_hand(g_scanner.hand, "Scanner_L", "Scanner_R");
     if (on && !g_scanning) haptics::play_loop(name, 0.6f * g_config.tools, kLoopPauseMs, kLoopMax);
     if (!on && g_scanning) haptics::stop(name);
     g_scanning = on;
 }
 
-void tool(int hand, bool on) {
-    haptics::play(on ? by_hand(hand, "ToolEquip_L", "ToolEquip_R") : by_hand(hand, "ToolUnequip_L", "ToolUnequip_R"),
+void press_tool(Tool& tool, int hand) {
+    tool.pressed = hand;
+    tool.press_time = GetTickCount64();
+}
+
+void equip(Tool& tool, bool on) {
+    if (on) {
+        tool.sure = tool.press_time != 0 && GetTickCount64() - tool.press_time < kEquipMs;
+        if (tool.sure) tool.hand = tool.pressed;
+    }
+    haptics::play(on ? by_hand(tool.hand, "ToolEquip_L", "ToolEquip_R") : by_hand(tool.hand, "ToolUnequip_L", "ToolUnequip_R"),
                   0.7f * g_config.tools);
+}
+
+// Only for a tool whose button we didn't see: in use, and only the other hand vibrates.
+bool in_other_hand(const Tool& tool, int hand) {
+    return !tool.sure && hand != tool.hand && g_rumble[tool.hand] < 0.01f && GetTickCount64() - tool.use_time < kFindHandMs;
+}
+
+void find_tool_hand(int hand) {
+    if (g_beam && in_other_hand(g_cutter, hand)) {
+        const bool cutting = g_cutting;
+        cutter(false, false);
+        g_cutter.hand = hand;
+        g_cutter.sure = true;
+        cutter(true, cutting);
+    }
+    if (g_scanning && in_other_hand(g_scanner, hand)) {
+        scanner(false);
+        g_scanner.hand = hand;
+        g_scanner.sure = true;
+        scanner(true);
+    }
 }
 
 // A running loop keeps its strength, so a clearly different dose starts it again. Steps 1 to 7 are half powers of ten.
@@ -232,7 +272,7 @@ void silence() {
 
 }  // namespace
 
-void on_event(uint64_t event) {
+void on_event(uint64_t event, uint64_t source) {
     switch (event) {
         case symbol("event_sound_hand_grab_left"): { Guard g; g_holding[0] = true; g_grab[0].since = GetTickCount64(); break; }
         case symbol("event_sound_hand_grab_right"): { Guard g; g_holding[1] = true; g_grab[1].since = GetTickCount64(); break; }
@@ -281,13 +321,22 @@ void on_event(uint64_t event) {
             if (cooldown(g_brake_time, 300)) haptics::play("Brake", 0.8f * g_config.movement);
             break;
         }
-        case symbol("event_sound_cutter_equip"): { Guard g; tool(kCutterHand, true); break; }
-        case symbol("event_sound_cutter_unequip"): { Guard g; cutter(false, false); tool(kCutterHand, false); break; }
-        case symbol("delegate_ScannerEquipped"): { Guard g; tool(kScannerHand, true); break; }
-        case symbol("delegate_ScannerUnequipped"): { Guard g; scanner(false); tool(kScannerHand, false); break; }
-        case symbol("ScanStarted"): { Guard g; scanner(true); break; }
+        // Every button in the game has this event. The four on the wrists have no name we know, only these numbers.
+        case symbol("delegate_OnPressStarted"): {
+            Guard g;
+            if (source == 0xc6f16c4e518f8f40u) press_tool(g_cutter, 0);
+            if (source == 0x8c868de496fdf07au) press_tool(g_cutter, 1);
+            if (source == 0x7797e0545dcf5fb0u) press_tool(g_scanner, 0);
+            if (source == 0xda44a0797fc702b4u) press_tool(g_scanner, 1);
+            break;
+        }
+        case symbol("event_sound_cutter_equip"): { Guard g; equip(g_cutter, true); break; }
+        case symbol("event_sound_cutter_unequip"): { Guard g; cutter(false, false); equip(g_cutter, false); break; }
+        case symbol("delegate_ScannerEquipped"): { Guard g; equip(g_scanner, true); break; }
+        case symbol("delegate_ScannerUnequipped"): { Guard g; scanner(false); equip(g_scanner, false); break; }
+        case symbol("ScanStarted"): { Guard g; g_scanner.use_time = GetTickCount64(); scanner(true); break; }
         case symbol("ScanReleased"): { Guard g; scanner(false); break; }
-        case symbol("event_sound_cutter_beam_start"): { Guard g; cutter(true, false); break; }
+        case symbol("event_sound_cutter_beam_start"): { Guard g; g_cutter.use_time = GetTickCount64(); cutter(true, false); break; }
         case symbol("event_sound_cutter_beam_stop"): { Guard g; cutter(false, false); break; }
         case symbol("CutterFireStart"): { Guard g; cutter(true, true); break; }
         case symbol("CutterFireStop"): { Guard g; cutter(g_beam, false); break; }
@@ -361,7 +410,7 @@ void on_radiation(float value) {
 }
 
 void on_rumble(int hand, float level) {
-    if (log::debug_on()) {  // tells which hand holds a tool
+    if (log::debug_on()) {
         static std::atomic<float> last[2] = {0.0f, 0.0f};
         const float old = last[hand].load();
         if (std::fabs(level - old) > 0.1f || (level < 0.01f) != (old < 0.01f)) {
@@ -369,8 +418,10 @@ void on_rumble(int hand, float level) {
             log::debug("vibration %s %.2f", hand == 0 ? "left" : "right", level);
         }
     }
-    if (level < 0.01f) return;
     Guard g;
+    g_rumble[hand] = level;
+    if (level < 0.01f) return;
+    find_tool_hand(hand);
     if (g_grab[hand].since != 0) play_grab(hand, grab_from_rumble(level));
     if (g_bump.since != 0) play_bump(from_rumble(level));
 }
